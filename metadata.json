@@ -1,0 +1,6 @@
+{
+  "name": "TGMREIS FMS",
+  "description": "Automated Financial Management System and official government document generator for Telangana Minorities Residential Educational Institutions Society (TGMREIS).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

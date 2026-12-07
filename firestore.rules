@@ -1,0 +1,335 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all (zero-trust baseline)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Auth & Validation Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // Standalone Entity Validators
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.uid is string && data.uid == userId && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 120
+        && data.deskRole in ['ADMIN', 'OPERATOR', 'OFFICER']
+        && data.schoolName is string && data.schoolName.size() <= 180
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudBill(data, userId) {
+      return data.userId is string && data.userId == userId
+        && data.localBillId is int && data.localBillId >= 1 && data.localBillId <= 1000000000
+        && data.billType in ['DIET', 'PMU_KIRANA', 'CONSOLIDATED']
+        && data.financialYear is string && data.financialYear.size() > 0 && data.financialYear.size() <= 20
+        && data.billMonth is string && data.billMonth.size() > 0 && data.billMonth.size() <= 20
+        && data.billYear is int && data.billYear >= 2000 && data.billYear <= 2100
+        && data.status in ['DRAFT', 'VERIFIED', 'APPROVED']
+        && data.grossTotal is string && data.grossTotal.size() > 0 && data.grossTotal.size() <= 32
+        && data.itTotal is string && data.itTotal.size() > 0 && data.itTotal.size() <= 32
+        && data.netTotal is string && data.netTotal.size() > 0 && data.netTotal.size() <= 32
+        && data.advanceTotal is string && data.advanceTotal.size() > 0 && data.advanceTotal.size() <= 32
+        && data.pmuTotal is string && data.pmuTotal.size() > 0 && data.pmuTotal.size() <= 32
+        && data.entryCount is int && data.entryCount >= 0 && data.entryCount <= 5000
+        && data.pmuItemCount is int && data.pmuItemCount >= 0 && data.pmuItemCount <= 5000
+        && data.verifiedBy is string && data.verifiedBy.size() <= 120
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudVendor(data, userId) {
+      return data.userId is string && data.userId == userId
+        && data.localVendorId is int && data.localVendorId >= 1 && data.localVendorId <= 1000000000
+        && data.vendorName is string && data.vendorName.size() > 0 && data.vendorName.size() <= 160
+        && data.accountNumber is string && data.accountNumber.size() <= 40
+        && data.ifscCode is string && data.ifscCode.size() <= 20
+        && data.bankName is string && data.bankName.size() <= 100
+        && data.branchName is string && data.branchName.size() <= 100
+        && data.panNumber is string && data.panNumber.size() <= 20
+        && data.defaultItPercent is string && data.defaultItPercent.size() > 0 && data.defaultItPercent.size() <= 10
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudBackup(data, userId) {
+      return data.userId is string && data.userId == userId
+        && data.label is string && data.label.size() > 0 && data.label.size() <= 120
+        && data.schoolName is string && data.schoolName.size() > 0 && data.schoolName.size() <= 180
+        && data.billCount is int && data.billCount >= 0 && data.billCount <= 10000
+        && data.vendorCount is int && data.vendorCount >= 0 && data.vendorCount <= 10000
+        && data.payloadJson is string && data.payloadJson.size() > 0 && data.payloadJson.size() <= 900000
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudAudit(data, userId) {
+      return data.userId is string && data.userId == userId
+        && data.actorEmail is string && data.actorEmail.size() <= 254
+        && data.deskRole in ['ADMIN', 'OPERATOR', 'OFFICER', 'SYSTEM']
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 60
+        && data.entityType is string && data.entityType.size() > 0 && data.entityType.size() <= 40
+        && data.entityId is string && data.entityId.size() > 0 && data.entityId.size() <= 64
+        && data.details is string && data.details.size() > 0 && data.details.size() <= 600
+        && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCloudSchool(data, userId) {
+      return data.userId is string && data.userId == userId
+        && data.localSchoolId is int && data.localSchoolId >= 1 && data.localSchoolId <= 1000000000
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 220
+        && data.shortName is string && data.shortName.size() > 0 && data.shortName.size() <= 160
+        && data.district is string && data.district.size() > 0 && data.district.size() <= 80
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 100
+        && data.financialYear is string && data.financialYear.size() > 0 && data.financialYear.size() <= 20
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudDeskUser(data, userId) {
+      return data.userId is string && data.userId == userId
+        && data.localUserId is int && data.localUserId >= 1 && data.localUserId <= 1000000000
+        && data.username is string && data.username.size() >= 3 && data.username.size() <= 40
+        && data.username.matches('^[a-z0-9._-]+$')
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 120
+        && data.role in ['ADMIN', 'OPERATOR', 'OFFICER']
+        && data.assignedSchoolId is int && data.assignedSchoolId >= 1 && data.assignedSchoolId <= 1000000000
+        && data.assignedSchoolName is string && data.assignedSchoolName.size() > 0 && data.assignedSchoolName.size() <= 180
+        && data.assignedDistrict is string && data.assignedDistrict.size() > 0 && data.assignedDistrict.size() <= 80
+        && data.designation is string && data.designation.size() <= 100
+        && data.phoneOrEmail is string && data.phoneOrEmail.size() <= 160
+        && data.active is bool
+        && isValidTimestamp(data.createdAt)
+        && isValidTimestamp(data.updatedAt);
+    }
+
+    // -------------------------------------------------------------------------
+    // User Profile & Owner-Scoped Financial Collections
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && incoming().keys().hasAll(['uid', 'email', 'displayName', 'deskRole', 'schoolName', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'displayName', 'deskRole', 'schoolName', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'deskRole', 'schoolName', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && isValidUserProfile(incoming(), userId);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Cloud-Synced Monthly Bills
+      match /bills/{billId} {
+        allow get: if isOwner(userId) && isValidId(billId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(billId)
+          && incoming().keys().hasAll([
+            'userId', 'localBillId', 'billType', 'financialYear', 'billMonth', 'billYear',
+            'status', 'grossTotal', 'itTotal', 'netTotal', 'advanceTotal', 'pmuTotal',
+            'entryCount', 'pmuItemCount', 'verifiedBy', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'localBillId', 'billType', 'financialYear', 'billMonth', 'billYear',
+            'status', 'grossTotal', 'itTotal', 'netTotal', 'advanceTotal', 'pmuTotal',
+            'entryCount', 'pmuItemCount', 'verifiedBy', 'createdAt', 'updatedAt'
+          ])
+          && isValidCloudBill(incoming(), userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(billId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'billType', 'financialYear', 'billMonth', 'billYear', 'status',
+            'grossTotal', 'itTotal', 'netTotal', 'advanceTotal', 'pmuTotal',
+            'entryCount', 'pmuItemCount', 'verifiedBy', 'updatedAt'
+          ])
+          && incoming().userId == existing().userId
+          && incoming().localBillId == existing().localBillId
+          && incoming().createdAt == existing().createdAt
+          && isValidCloudBill(incoming(), userId);
+
+        allow delete: if isOwner(userId) && isValidId(billId);
+      }
+
+      // Cloud-Synced Vendor & Bank Master
+      match /vendors/{vendorId} {
+        allow get: if isOwner(userId) && isValidId(vendorId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(vendorId)
+          && incoming().keys().hasAll([
+            'userId', 'localVendorId', 'vendorName', 'accountNumber', 'ifscCode',
+            'bankName', 'branchName', 'panNumber', 'defaultItPercent', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'localVendorId', 'vendorName', 'accountNumber', 'ifscCode',
+            'bankName', 'branchName', 'panNumber', 'defaultItPercent', 'createdAt', 'updatedAt'
+          ])
+          && isValidCloudVendor(incoming(), userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(vendorId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'vendorName', 'accountNumber', 'ifscCode', 'bankName', 'branchName',
+            'panNumber', 'defaultItPercent', 'updatedAt'
+          ])
+          && incoming().userId == existing().userId
+          && incoming().localVendorId == existing().localVendorId
+          && incoming().createdAt == existing().createdAt
+          && isValidCloudVendor(incoming(), userId);
+
+        allow delete: if isOwner(userId) && isValidId(vendorId);
+      }
+
+      // Full Central Database Cloud Backup Snapshots
+      match /backups/{backupId} {
+        allow get: if isOwner(userId) && isValidId(backupId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(backupId)
+          && incoming().keys().hasAll([
+            'userId', 'label', 'schoolName', 'billCount', 'vendorCount',
+            'payloadJson', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'label', 'schoolName', 'billCount', 'vendorCount',
+            'payloadJson', 'createdAt', 'updatedAt'
+          ])
+          && isValidCloudBackup(incoming(), userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(backupId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'label', 'schoolName', 'billCount', 'vendorCount', 'payloadJson', 'updatedAt'
+          ])
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && isValidCloudBackup(incoming(), userId);
+
+        allow delete: if isOwner(userId) && isValidId(backupId);
+      }
+
+      // Immutable Government Financial Audit Trail
+      match /audit_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(logId)
+          && incoming().keys().hasAll([
+            'userId', 'actorEmail', 'deskRole', 'action', 'entityType', 'entityId', 'details', 'createdAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'actorEmail', 'deskRole', 'action', 'entityType', 'entityId', 'details', 'createdAt'
+          ])
+          && isValidCloudAudit(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Multiple Schools & Junior Colleges Registry
+      match /schools/{schoolId} {
+        allow get: if isOwner(userId) && isValidId(schoolId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(schoolId)
+          && incoming().keys().hasAll([
+            'userId', 'localSchoolId', 'name', 'shortName', 'district',
+            'category', 'financialYear', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'localSchoolId', 'name', 'shortName', 'district',
+            'category', 'financialYear', 'createdAt', 'updatedAt'
+          ])
+          && isValidCloudSchool(incoming(), userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(schoolId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'shortName', 'district', 'category', 'financialYear', 'updatedAt'
+          ])
+          && incoming().userId == existing().userId
+          && incoming().localSchoolId == existing().localSchoolId
+          && incoming().createdAt == existing().createdAt
+          && isValidCloudSchool(incoming(), userId);
+
+        allow delete: if isOwner(userId) && isValidId(schoolId);
+      }
+
+      // Admin-Registered Multi-School Desk Users & Unique Usernames
+      match /desk_users/{deskUserId} {
+        allow get: if isOwner(userId) && isValidId(deskUserId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(deskUserId)
+          && incoming().keys().hasAll([
+            'userId', 'localUserId', 'username', 'fullName', 'role',
+            'assignedSchoolId', 'assignedSchoolName', 'assignedDistrict',
+            'designation', 'phoneOrEmail', 'active', 'createdAt', 'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'userId', 'localUserId', 'username', 'fullName', 'role',
+            'assignedSchoolId', 'assignedSchoolName', 'assignedDistrict',
+            'designation', 'phoneOrEmail', 'active', 'createdAt', 'updatedAt'
+          ])
+          && isValidCloudDeskUser(incoming(), userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(deskUserId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'role', 'assignedSchoolId', 'assignedSchoolName',
+            'assignedDistrict', 'designation', 'phoneOrEmail', 'active', 'updatedAt'
+          ])
+          && incoming().userId == existing().userId
+          && incoming().localUserId == existing().localUserId
+          && incoming().username == existing().username
+          && incoming().createdAt == existing().createdAt
+          && isValidCloudDeskUser(incoming(), userId);
+
+        allow delete: if isOwner(userId) && isValidId(deskUserId);
+      }
+    }
+  }
+}

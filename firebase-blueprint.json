@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated TGMREIS FMS desk user profile and active institutional role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
+        "email": { "type": "string", "format": "email", "description": "Google account email address." },
+        "displayName": { "type": "string", "description": "Officer or operator display name." },
+        "deskRole": { "type": "string", "enum": ["ADMIN", "OPERATOR", "OFFICER"], "description": "Active FMS desk role." },
+        "schoolName": { "type": "string", "description": "Assigned TGMREIS institution name." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Profile creation server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp." }
+      },
+      "required": ["uid", "email", "displayName", "deskRole", "schoolName", "createdAt", "updatedAt"]
+    },
+    "CloudBillRecord": {
+      "title": "Cloud Bill Record",
+      "description": "Cloud-synced summary of a monthly Diet or PMU/Kirana bill.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "localBillId": { "type": "integer", "description": "Local relational bill primary key." },
+        "billType": { "type": "string", "enum": ["DIET", "PMU_KIRANA", "CONSOLIDATED"] },
+        "financialYear": { "type": "string", "description": "Financial year string e.g. 2026-27." },
+        "billMonth": { "type": "string", "description": "Billing month name." },
+        "billYear": { "type": "integer", "description": "Billing calendar year." },
+        "status": { "type": "string", "enum": ["DRAFT", "VERIFIED", "APPROVED"] },
+        "grossTotal": { "type": "string", "description": "Decimal-safe total gross amount." },
+        "itTotal": { "type": "string", "description": "Decimal-safe total IT deduction." },
+        "netTotal": { "type": "string", "description": "Decimal-safe total net payable." },
+        "advanceTotal": { "type": "string", "description": "Decimal-safe total advance receipt amount." },
+        "pmuTotal": { "type": "string", "description": "Decimal-safe PMU/NACOF total amount." },
+        "entryCount": { "type": "integer", "description": "Number of Diet bill vendor entries." },
+        "pmuItemCount": { "type": "integer", "description": "Number of PMU/Kirana stock lines." },
+        "verifiedBy": { "type": "string", "description": "Officer name/role who verified the bill." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localBillId", "billType", "financialYear", "billMonth", "billYear",
+        "status", "grossTotal", "itTotal", "netTotal", "advanceTotal", "pmuTotal",
+        "entryCount", "pmuItemCount", "verifiedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "CloudVendorRecord": {
+      "title": "Cloud Vendor Record",
+      "description": "Cloud-synced vendor and text-locked bank/IFSC/PAN master entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "localVendorId": { "type": "integer", "description": "Local relational vendor primary key." },
+        "vendorName": { "type": "string" },
+        "accountNumber": { "type": "string", "description": "Bank account number stored as exact text." },
+        "ifscCode": { "type": "string" },
+        "bankName": { "type": "string" },
+        "branchName": { "type": "string" },
+        "panNumber": { "type": "string" },
+        "defaultItPercent": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localVendorId", "vendorName", "accountNumber", "ifscCode",
+        "bankName", "branchName", "panNumber", "defaultItPercent", "createdAt", "updatedAt"
+      ]
+    },
+    "CloudBackupSnapshot": {
+      "title": "Cloud Backup Snapshot",
+      "description": "Complete portable JSON backup of the central TGMREIS FMS database stored in Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "label": { "type": "string", "description": "Human-readable snapshot label." },
+        "schoolName": { "type": "string", "description": "Institution name at time of backup." },
+        "billCount": { "type": "integer", "description": "Number of monthly bills in snapshot." },
+        "vendorCount": { "type": "integer", "description": "Number of vendors in snapshot." },
+        "payloadJson": { "type": "string", "description": "Serialized central FMS database JSON payload." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "schoolName", "billCount", "vendorCount", "payloadJson", "createdAt", "updatedAt"]
+    },
+    "CloudAuditEntry": {
+      "title": "Cloud Audit Entry",
+      "description": "Immutable financial action and approval audit record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "actorEmail": { "type": "string" },
+        "deskRole": { "type": "string", "enum": ["ADMIN", "OPERATOR", "OFFICER", "SYSTEM"] },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "actorEmail", "deskRole", "action", "entityType", "entityId", "details", "createdAt"]
+    },
+    "CloudSchoolRecord": {
+      "title": "Cloud School / College Record",
+      "description": "Registered TGMREIS school or junior college master entry synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localSchoolId": { "type": "integer" },
+        "name": { "type": "string" },
+        "shortName": { "type": "string" },
+        "district": { "type": "string" },
+        "category": { "type": "string" },
+        "financialYear": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "localSchoolId", "name", "shortName", "district", "category", "financialYear", "createdAt", "updatedAt"]
+    },
+    "CloudDeskUserRecord": {
+      "title": "Cloud Registered Desk User",
+      "description": "Admin-registered school/college desk username with role and institution assignment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localUserId": { "type": "integer" },
+        "username": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "OPERATOR", "OFFICER"] },
+        "assignedSchoolId": { "type": "integer" },
+        "assignedSchoolName": { "type": "string" },
+        "assignedDistrict": { "type": "string" },
+        "designation": { "type": "string" },
+        "phoneOrEmail": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localUserId", "username", "fullName", "role",
+        "assignedSchoolId", "assignedSchoolName", "assignedDistrict",
+        "designation", "phoneOrEmail", "active", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Authenticated user profile and desk role."
+    },
+    "/users/{userId}/bills/{billId}": {
+      "schema": "CloudBillRecord",
+      "description": "Owner-scoped cloud-synced monthly bills."
+    },
+    "/users/{userId}/vendors/{vendorId}": {
+      "schema": "CloudVendorRecord",
+      "description": "Owner-scoped cloud-synced vendor and bank details master."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": "CloudBackupSnapshot",
+      "description": "Owner-scoped full database cloud backup snapshots."
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": "CloudAuditEntry",
+      "description": "Owner-scoped immutable cloud audit trail."
+    },
+    "/users/{userId}/schools/{schoolId}": {
+      "schema": "CloudSchoolRecord",
+      "description": "Owner-scoped multiple TGMREIS schools and junior colleges."
+    },
+    "/users/{userId}/desk_users/{deskUserId}": {
+      "schema": "CloudDeskUserRecord",
+      "description": "Owner-scoped Admin-registered multi-school usernames and roles."
+    }
+  }
+}
